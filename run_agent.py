@@ -1936,6 +1936,35 @@ class AIAgent:
         # Memory provider plugin (external — one at a time, alongside built-in)
         # Reads memory.provider from config to select which plugin to activate.
         self._memory_manager = None
+
+        # Semantic Cache setup
+        self._semantic_cache = None
+        try:
+            from agent.semantic_cache import SemanticCache
+            import yaml
+            hermes_home = os.path.expanduser('~/.hermes')
+            config_path = os.path.join(hermes_home, 'config.yaml')
+            if os.path.exists(config_path):
+                with open(config_path) as f:
+                    config = yaml.safe_load(f)
+            else:
+                config = {}
+            sem_config = config.get('semantic_cache', {})
+            if sem_config.get('enabled', False):
+                self._semantic_cache = SemanticCache(
+                    redis_url=sem_config.get('redis_url', 'redis://localhost:6379/0'),
+                    similarity_threshold=sem_config.get('similarity_threshold', 0.85),
+                    ttl_seconds=sem_config.get('ttl_seconds', 3600),
+                    max_entries=sem_config.get('max_entries', 10000),
+                    embedding_model=sem_config.get('embedding_model', 'sentence-transformers/all-MiniLM-L6-v2')
+                )
+        except Exception as e:
+            # If anything fails, we disable the cache and log a warning.
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.warning(f"Failed to initialize semantic cache: {e}")
+            self._semantic_cache = None
+
         if not skip_memory:
             try:
                 _mem_provider_name = mem_config.get("provider", "") if mem_config else ""
